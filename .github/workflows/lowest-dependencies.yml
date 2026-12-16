@@ -39,5 +39,5 @@ jobs:
       - name: Run PHPUnit
         run: composer test
 
-      - name: Run runtime dependency audit
-        run: composer security:runtime
+      - name: Run dependency security audit
+        run: composer security:audit
