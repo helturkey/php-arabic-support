@@ -44,13 +44,13 @@ final class ArabicText implements ValidationRule
         }
 
         if (! is_string($value)) {
-            $fail('The :attribute must contain valid Arabic text.');
+            $fail('arabic-support::validation.arabic_text')->translate();
 
             return;
         }
 
         if (Arabic::arabicRatio($value) < $this->minRatio) {
-            $fail('The :attribute must contain valid Arabic text.');
+            $fail('arabic-support::validation.arabic_text')->translate();
         }
     }
 }

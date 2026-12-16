@@ -30,3 +30,23 @@ Arabic::containsBadWords($text, resource_path('profanity/blocked.txt'));
 'comment' => ['nullable', new NoBadWords(['blocked_one'])],
 'comment' => ['nullable', new NoBadWords(resource_path('profanity/blocked.txt'))],
 ```
+
+## خيارات المطابقة
+
+تُقارَن الكلمات والنص كمفاتيح بحث، فلا تمنع صيغ الألف أو التشكيل أو التطويل أو أنواع الأرقام المطابقة. وهناك خياران اختياريان لمواجهة التحايل الشائع. كلاهما يرفع الاسترجاع وقد يرفع الإيجابيات الكاذبة، لذلك هما معطّلان افتراضيًا.
+
+```php
+Arabic::containsBadWords('انت شرررير', ['شرير'], collapseRepeats: true);   // true
+Arabic::containsBadWords('انت ش.ر.ي.ر', ['شرير'], ignoreSeparators: true); // true
+Arabic::badWords('انت شرير', ['شرير', 'سيء']);                              // ['شرير']
+```
+
+في Laravel تقرأ `Arabic::containsBadWords($text)` والقاعدة `NoBadWords` هذه المفاتيح من `config/php-arabic-support.php`:
+
+```php
+'profanity' => [
+    'words' => [resource_path('profanity/arabic.txt')],
+    'collapse_repeats' => false,
+    'ignore_separators' => false,
+],
+```

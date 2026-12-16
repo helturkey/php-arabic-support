@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace ArabicSupport\Normalization;
 
+use ArabicSupport\Compat\Regex;
 use ArabicSupport\Patterns\ArabicPatterns;
 
 /**
@@ -16,7 +17,7 @@ final class DiacriticsStripper
      */
     public function strip(string $text, bool $includeQuranMarks = true): string
     {
-        return preg_replace(ArabicPatterns::diacritics($includeQuranMarks), '', $text) ?: '';
+        return Regex::replace(ArabicPatterns::diacritics($includeQuranMarks), '', $text);
     }
 
     /**

@@ -168,3 +168,33 @@
 - `ArabicPatterns::controlExceptNewLines(): string` — يعيد regex لمحارف التحكم مع استثناء الأسطر.
 - `ArabicPatterns::allControlCharacters(): string` — يعيد regex لكل محارف التحكم.
 - `ArabicPatterns::invisibleCharacters(): string` — يعيد regex موحدًا للمحارف الخفية والحساسة أمنيًا.
+
+## الأرقام والمبالغ والجمع والتواريخ
+
+- `Arabic::numberToWords(int|string $number, Gender $gender, GrammaticalCase $case): string` — تفقيط عدد صحيح حتى 999,999,999,999,999.
+- `Arabic::ordinal(int $number, Gender $gender, GrammaticalCase $case): string` — عدد ترتيبي من 1 إلى 100.
+- `Arabic::currencyToWords(int|float|string $amount, Currency|string $currency = 'EGP', GrammaticalCase $case, ?string $suffix = null, bool $showZeroSubunits = false): string` — تفقيط مبلغ مالي مع مطابقة المعدود.
+- `Arabic::plural(int|float|string $count, array|string $forms, DigitSet $digits): string` — اختيار صيغة الاسم المناسبة للكمية.
+- `Arabic::pluralCategory(int|float|string $count): PluralCategory` — فئة CLDR (`zero`, `one`, `two`, `few`, `many`, `other`).
+- `Arabic::toHijri(...)`, `Arabic::fromHijri(...)`, `Arabic::isHijriDate(...)` — التحويل والتحقق من التاريخ الهجري.
+- `Arabic::formatDate(...)` — تنسيق التواريخ بأسماء عربية.
+- `Arabic::hijriMonthName()`, `Arabic::monthName()`, `Arabic::weekdayName()` — أسماء الأشهر والأيام.
+- `Currency::get()`, `Currency::register()`, `Currency::codes()` — سجل العملات.
+- `HijriDate` — كائن قيمة ثابت: `fromGregorian()`, `parse()`, `isValid()`, `toGregorian()`, `weekday()`, `daysInMonth()`, `monthName()`, `weekdayName()`, `addDays()`, `format()`.
+
+## تصحيح الإدخال والمطابقة
+
+- `Arabic::normalizePresentationForms(string $text): string` — تحويل أشكال العرض (ﻻ، ﷲ) إلى حروف أساسية.
+- `Arabic::fixKeyboardLayout(string $text, KeyboardDirection $direction, bool $convertPunctuation = true, bool $shiftedKeys = false): string` — تصحيح النص المكتوب بلوحة مفاتيح خاطئة.
+- `Arabic::phoneticKey(string $text, int $maxLength = 0): string` — مفتاح صوتي لمطابقة الأسماء.
+- `Arabic::soundsLike(string $first, string $second): bool` — مقارنة صوتية بين اسمين.
+- `Arabic::badWords(...)` — إرجاع الكلمات المحظورة المطابقة.
+- `Arabic::toAscii(string $text, bool $normalize = true, TransliterationEngine $engine = TransliterationEngine::Builtin): string` — كتابة لاتينية ثابتة النتيجة (أو عبر ICU).
+
+## قواعد التحقق (Laravel)
+
+- `GraphemeLength(?int $min, ?int $max, LengthUnit $unit = LengthUnit::Grapheme)`
+- `NoExcessiveRepetition(int $max = 3)`
+- `ArabicNumeric(bool $allowDecimal = false, bool $allowSign = false)`
+- `NoPresentationForms()`
+- `HijriDate(HijriCalendar $calendar = HijriCalendar::UmmAlQura)`

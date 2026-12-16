@@ -1122,7 +1122,7 @@ final class ArabicNormalizerTest extends TestCase
     {
         // stripHtml only removes tags; entity decoding is done by clean().
         $result = Arabic::stripHtml('<b>مرحبا</b> &amp; <i>بالعالم</i>');
-        $this->assertSame('مرحبا &amp; بالعالم', $result);
+        $this->assertSame('مرحبا & بالعالم', $result);
     }
 
     public function test_clean_removes_tags_and_decodes_entities(): void

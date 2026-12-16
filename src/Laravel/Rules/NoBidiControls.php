@@ -39,7 +39,7 @@ final class NoBidiControls implements ValidationRule
         }
 
         if ($this->cleaner->hasBidiControls($value)) {
-            $fail('The :attribute contains unsafe bidirectional control characters.');
+            $fail('arabic-support::validation.no_bidi_controls')->translate();
         }
     }
 }

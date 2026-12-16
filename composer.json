@@ -1,6 +1,6 @@
 {
     "name": "helturkey/php-arabic-support",
-    "description": "Modern Arabic text support for PHP and Laravel: slugs, normalization, search keys, digits, cleaning, filenames, excerpts, and validation.",
+    "description": "Modern Arabic text support for PHP and Laravel: slugs, normalization, search keys, digits, cleaning, filenames, excerpts, number-to-words (تفقيط), Hijri dates, plurals, keyboard-layout fixing, phonetic name matching, and validation.",
     "type": "library",
     "license": "MIT",
     "keywords": [
@@ -11,7 +11,14 @@
         "normalization",
         "unicode",
         "text",
-        "search"
+        "search",
+        "hijri",
+        "tafqeet",
+        "number-to-words",
+        "arabic-numbers",
+        "plural",
+        "transliteration",
+        "validation"
     ],
     "authors": [
         {
@@ -29,13 +36,17 @@
         "illuminate/support": "^11.3.1|^12.0|^13.0",
         "illuminate/translation": "^11.3.1|^12.0|^13.0",
         "illuminate/database": "^11.3.1|^12.0|^13.0",
-        "illuminate/events": "^11.3.1|^12.0|^13.0"
+        "illuminate/events": "^11.3.1|^12.0|^13.0",
+        "twig/twig": "^3.8"
     },
     "suggest": {
         "ext-mbstring": "Improves Unicode-safe lowercase, length, and substring handling. The package has fallbacks when it is missing.",
         "ext-intl": "Enables ICU normalization, transliteration, and grapheme-aware string functions.",
         "illuminate/support": "Required for Laravel service provider, facade, macros, and validation rules.",
-        "illuminate/database": "Required only when using the optional Eloquent traits."
+        "illuminate/database": "Required only when using the optional Eloquent traits.",
+        "twig/twig": "Required only to use the optional ArabicSupport\\Twig\\ArabicExtension.",
+        "helturkey/dujana-arabic-nlp": "Arabic stemming, tokenization, and morphological analysis for advanced search.",
+        "helturkey/bidi": "Bidi reordering and Arabic letter shaping for PDF and image rendering."
     },
     "autoload": {
         "psr-4": {
@@ -62,7 +73,7 @@
     "scripts": {
         "test": "phpunit",
         "test:coverage": "phpunit --coverage-text",
-        "analyse": "phpstan analyse src --configuration=phpstan.neon.dist",
+        "analyse": "phpstan analyse --configuration=phpstan.neon.dist --memory-limit=1G",
         "phpstan": "@analyse",
         "format": "pint",
         "format:test": "pint --test",
@@ -72,6 +83,13 @@
             "@analyse",
             "@test",
             "@security:runtime"
+        ],
+        "generate:data": [
+            "@php tools/generate-presentation-forms.php",
+            "@php tools/generate-umalqura.php"
         ]
+    },
+    "config": {
+        "sort-packages": true
     }
 }

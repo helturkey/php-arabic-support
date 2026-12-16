@@ -4,6 +4,8 @@ parameters:
         - src
         - tests
     tmpDir: build/phpstan
+    excludePaths:
+        - tests/Support/LaravelStubs.php
     checkMissingIterableValueType: true
     checkGenericClassInNonGenericObjectType: true
     treatPhpDocTypesAsCertain: false

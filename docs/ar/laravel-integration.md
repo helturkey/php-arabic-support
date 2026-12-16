@@ -101,3 +101,50 @@ $request->validate([
     'comment' => ['nullable', new NoBadWords()],
 ]);
 ```
+
+### القواعد الجديدة
+
+```php
+$request->validate([
+    'display_name' => ['required', new GraphemeLength(min: 2, max: 30), new NoExcessiveRepetition(3)],
+    'age' => ['required', new ArabicNumeric()],
+    'born_at' => ['nullable', new HijriDate()],
+    'imported' => ['nullable', new NoPresentationForms()],
+]);
+```
+
+- `GraphemeLength` تعدّ ما يراه المستخدم (`مُحَمَّد` أربعة لا سبعة). مرّر `unit: LengthUnit::Byte` لحدود التخزين.
+- `NoExcessiveRepetition` ترفض `هههههههه` و`شكراااااا`؛ الحد الافتراضي 3 أحرف متطابقة متتالية.
+- `ArabicNumeric` تقبل الأرقام اللاتينية والهندية والفارسية (`٢٠٢٦`). حوّلها بـ `Arabic::normalizeDigits()` قبل التخزين.
+- `NoPresentationForms` ترفض `ﻻ` و`ﷲ`، أو حوّلها أولًا بـ `Arabic::normalizePresentationForms()`.
+- `HijriDate` تتحقق من التاريخ الهجري بصيغة `YYYY-MM-DD`.
+
+كل القواعد تتجاهل القيم الفارغة، فاجمعها مع `required` أو `nullable`. رسائل الخطأ مترجمة (العربية والإنجليزية مضمّنتان، والمفاتيح تحت `arabic-support::validation.*`). انشر ملفات اللغة لتخصيصها.
+
+## الإعدادات
+
+```bash
+php artisan vendor:publish --tag=php-arabic-support-config   # config/php-arabic-support.php
+php artisan vendor:publish --tag=php-arabic-support-lang     # lang/vendor/arabic-support
+```
+
+- `slug` — القيم الافتراضية لـ `HasArabicSlug`: `mode` و`separator` و`max_words` و`max_length`.
+- `profanity` — `words` و`collapse_repeats` و`ignore_separators`: تستخدمها `NoBadWords` و`Arabic::containsBadWords($text)` عبر الـ Facade.
+- `currency` — `default` و`suffix`: تستخدمها `Arabic::currencyToWords()` عبر الـ Facade و`Str::arabicCurrency()` عند عدم تمرير عملة.
+
+تحل الـ Facade الصنف `ArabicSupport\ArabicManager` من الحاوية (`app('php-arabic')`) وهو الذي يطبّق قيم الإعدادات. أما الصنف الثابت `ArabicSupport\Arabic` فلا يقرأ الإعدادات أبدًا.
+
+## أعمدة المطابقة الصوتية
+
+```php
+protected function arabicPhoneticColumns(): array
+{
+    return ['name' => 'name_phonetic'];
+}
+```
+
+يحفظ `HasArabicSearchKeys` المفتاح `Arabic::phoneticKey()` في العمود الهدف، فيجد الاستعلام `WHERE name_phonetic = ?` الاسم `محمد` عند البحث عن `محمود`.
+
+## الحذف الناعم
+
+يشمل `HasArabicSlug` الصفوف المحذوفة حذفًا ناعمًا عند فحص تفرّد الـ slug لأنها ما زالت تشغل الفهرس الفريد.

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace ArabicSupport\Punctuation;
 
+use ArabicSupport\Compat\Regex;
 use ArabicSupport\Compat\StringSupport;
 
 /**
@@ -16,10 +17,10 @@ final class ArabicPunctuation
      */
     public function addSpaceAfterPunctuation(string $text): string
     {
-        $text = preg_replace('/([:;؟؛\?،])(?=\S)/u', '$1 ', $text) ?? $text;
-        $text = preg_replace('/(\.{2,}|…)(?=\S)/u', '$1 ', $text) ?? $text;
+        $text = Regex::replace('/([:;؟؛\?،])(?=\S)/u', '$1 ', $text);
+        $text = Regex::replace('/(\.{2,}|…)(?=\S)/u', '$1 ', $text);
 
-        return preg_replace('/[ \t]{2,}/u', ' ', $text) ?? $text;
+        return Regex::replace('/[ \t]{2,}/u', ' ', $text);
     }
 
     /**
@@ -53,15 +54,16 @@ final class ArabicPunctuation
             '/"[ \t]*(.*?)[ \t]*"/u',
             '/«[ \t]*(.*?)[ \t]*»/u',
 
-            // Normalize ellipsis.
-            '/\.{2,}|…/u',
-
-            // Add one space after punctuation, except dot.
+            // Arabic punctuation always gets one following space.
             // Newlines are preserved because the lookahead refuses whitespace.
-            '/([؟?!،,؛;:])[ \t]*(?=[^\s؟?!،,؛;:.])/u',
+            '/([؟،؛])[ \t]*(?=[^\s؟?!،,؛;:.])/u',
 
-            // Add one space after sentence-ending dot when followed by a non-digit letter-like char.
-            '/\.(?=[^\s\d.])/u',
+            // Latin punctuation only gets a space between letters, so times
+            // (10:30), thousands separators (1,000), and URLs stay intact.
+            '/(?<=[\p{L}\p{M}])([?!,;:])[ \t]*(?=\p{L})/u',
+
+            // Add one space after a sentence-ending dot between Arabic words.
+            '/(?<=[\p{Arabic}\p{M}])\.(?=\p{Arabic})/u',
 
             // Collapse horizontal spaces only.
             '/[ \t]+/u',
@@ -77,15 +79,29 @@ final class ArabicPunctuation
             '}',
             '"$1"',
             '«$1»',
-            '...',
+            '$1 ',
             '$1 ',
             '. ',
             ' ',
         ];
 
-        $text = preg_replace($patterns, $replacements, $text) ?? $text;
+        $text = Regex::replace($patterns, $replacements, $text);
 
         $text = $this->normalizeConjunctionWaw($text);
+
+        // Normalize Unicode ellipsis to three ASCII dots.
+        $text = Regex::replace('/…+/u', '...', $text);
+
+        // Normalize two or more dots into one ellipsis.
+        // Also handles dots separated by horizontal spaces.
+        $text = Regex::replace('/\.(?:[ \t]*\.)+/u', '...', $text);
+
+        // Add one space after an ellipsis when immediately followed by a word or number.
+        $text = Regex::replace(
+            '/\.\.\.(?=[\p{L}\p{M}\p{N}])/u',
+            '... ',
+            $text,
+        );
 
         return StringSupport::trim($text);
     }
@@ -109,11 +125,11 @@ final class ArabicPunctuation
     {
         $marks = '[\x{064B}-\x{065F}\x{0670}\x{06D6}-\x{06ED}]*';
 
-        return preg_replace(
+        return Regex::replace(
             '/(^|[ \t؟?!،,؛;:."«»()\[\]{}-]+)(و'.$marks.')[ \t]+(?=\p{Arabic})/um',
             '$1$2',
             $text
-        ) ?? $text;
+        );
     }
 
     /**
@@ -124,6 +140,6 @@ final class ArabicPunctuation
      */
     public function stripLeadingPunctuation(string $text): string
     {
-        return preg_replace('/^[ \t]*[؟?!،,؛;:.]+[ \t]*/um', '', $text) ?? $text;
+        return Regex::replace('/^[ \t]*[؟?!،,؛;:.]+[ \t]*/um', '', $text);
     }
 }

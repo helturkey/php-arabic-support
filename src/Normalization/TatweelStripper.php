@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace ArabicSupport\Normalization;
 
+use ArabicSupport\Compat\Regex;
 use ArabicSupport\Patterns\ArabicPatterns;
 
 /**
@@ -16,7 +17,7 @@ final class TatweelStripper
      */
     public function strip(string $text): string
     {
-        return preg_replace(ArabicPatterns::tatweel(), '', $text) ?: '';
+        return Regex::replace(ArabicPatterns::tatweel(), '', $text);
     }
 
     /**

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace ArabicSupport\Cleaning;
 
+use ArabicSupport\Compat\Regex;
 use ArabicSupport\Patterns\ArabicPatterns;
 
 /**
@@ -18,6 +19,6 @@ final class OrderedListPrefixStripper
      */
     public function strip(string $text): string
     {
-        return preg_replace(ArabicPatterns::orderedListPrefix(), '', $text) ?: '';
+        return Regex::replace(ArabicPatterns::orderedListPrefix(), '', $text);
     }
 }

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace ArabicSupport\Cleaning;
 
+use ArabicSupport\Compat\Regex;
 use ArabicSupport\Compat\StringSupport;
 use ArabicSupport\Enums\ArabicPolicy;
 use ArabicSupport\Normalization\ArabicNormalizer;
@@ -37,19 +38,39 @@ final class TextCleaner
     ) {}
 
     /**
-     * Strip HTML tags from text.
+     * Strip HTML tags from text and decode HTML entities.
+     *
+     * The result is plain text. Entities are decoded before tags are stripped,
+     * so escaped markup such as "&lt;script&gt;" is removed instead of being
+     * reintroduced as real markup. Contents of <script> and <style> elements are
+     * dropped. Plain text must still be escaped when it is printed into HTML.
      *
      * When $preserveBlockSpaces is true, block-level tags are replaced with a
      * space before stripping so adjacent words are not accidentally joined.
      */
     public function stripHtml(string $text, bool $preserveBlockSpaces = true): string
     {
+        $text = Regex::replace('/<(script|style)\b[^>]*>.*?<\/\1\s*>/is', ' ', $text);
+
         if ($preserveBlockSpaces) {
-            $text = preg_replace('/<\/(p|div|h[1-6]|li|br|blockquote|section|article)>/i', ' ', $text) ?: $text;
-            $text = preg_replace('/<br\s*\/?>/i', ' ', $text) ?: $text;
+            $text = Regex::replace('/<\/(?:p|div|h[1-6]|li|ul|ol|table|tr|td|th|blockquote|section|article)\s*>/i', ' ', $text);
+            $text = Regex::replace('/<br\s*\/?>/i', ' ', $text);
         }
 
-        return strip_tags($text);
+        $text = html_entity_decode($text, ENT_QUOTES | ENT_HTML5, StringSupport::ENCODING);
+
+        // Repeat until stable so nested constructs like "<scr<b>ipt>" cannot survive one pass.
+        for ($pass = 0; $pass < 5; $pass++) {
+            $stripped = strip_tags($text);
+
+            if ($stripped === $text) {
+                break;
+            }
+
+            $text = $stripped;
+        }
+
+        return $text;
     }
 
     /**
@@ -63,7 +84,7 @@ final class TextCleaner
         $extraCharacters = $extra.($keepPunctuation ? self::COMMON_PUNCTUATION : ' ');
         $extraClass = preg_quote($extraCharacters, '/');
 
-        return preg_replace('/[^'.ArabicPatterns::LETTER.ArabicPatterns::NUMBER.ArabicPatterns::MARK.$extraClass.']/u', $replacement, $text) ?: '';
+        return Regex::replace('/[^'.ArabicPatterns::LETTER.ArabicPatterns::NUMBER.ArabicPatterns::MARK.$extraClass.']/u', $replacement, $text);
     }
 
     /** Keep characters suitable for slug preparation, replacing disallowed characters with spaces. */
@@ -71,7 +92,7 @@ final class TextCleaner
     {
         $text = $this->stripHtml($text);
 
-        return preg_replace(ArabicPatterns::slugAllowed(), ' ', $text) ?: '';
+        return Regex::replace(ArabicPatterns::slugAllowed(), ' ', $text);
     }
 
     /** Remove HTML, unsafe Unicode controls, and excessive inline whitespace. */

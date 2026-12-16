@@ -1233,8 +1233,12 @@ final class ComprehensiveArabicTest extends TestCase
 
     public function test_fix_punctuation_normalizes_ellipsis(): void
     {
-        $result = Arabic::fixPunctuation('تمام...');
-        $this->assertStringContainsString('...', $result);
+        $this->assertSame('تمام...', Arabic::fixPunctuation('تمام...'));
+        $this->assertSame('تمام...', Arabic::fixPunctuation('تمام..'));
+        $this->assertSame('تمام...', Arabic::fixPunctuation('تمام…'));
+        $this->assertSame('تمام...', Arabic::fixPunctuation('تمام….'));
+        $this->assertSame('تمام... جيد', Arabic::fixPunctuation('تمام... جيد'));
+        $this->assertSame('تمام... جيد', Arabic::fixPunctuation('تمام…جيد'));
     }
 
     public function test_fix_punctuation_removes_space_inside_parentheses(): void

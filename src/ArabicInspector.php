@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace ArabicSupport;
 
 use ArabicSupport\Cleaning\UnicodeSecurityCleaner;
+use ArabicSupport\Compat\Regex;
 use ArabicSupport\Compat\StringSupport;
 use ArabicSupport\Normalization\DiacriticsStripper;
+use ArabicSupport\Normalization\PresentationFormsNormalizer;
 use ArabicSupport\Normalization\TatweelStripper;
 use ArabicSupport\Numbers\ArabicDigits;
 use ArabicSupport\Patterns\ArabicPatterns;
@@ -26,7 +28,8 @@ use ArabicSupport\Patterns\ArabicPatterns;
  *     has_arabic_digits:bool,
  *     has_bidi_controls:bool,
  *     has_invisible_chars:bool,
- *     has_suspicious_unicode:bool
+ *     has_suspicious_unicode:bool,
+ *     has_presentation_forms:bool
  * }
  */
 final class ArabicInspector
@@ -38,6 +41,7 @@ final class ArabicInspector
      */
     public function inspect(string $text): array
     {
+        $text = Regex::scrub($text);
         $characters = StringSupport::length($text);
         $letters = $this->countLetters($text);
         $arabicLetters = $this->countArabicLetters($text);
@@ -56,6 +60,7 @@ final class ArabicInspector
             'has_bidi_controls' => $security->hasBidiControls($text),
             'has_invisible_chars' => $security->hasInvisibleCharacters($text),
             'has_suspicious_unicode' => $security->hasSuspiciousUnicode($text),
+            'has_presentation_forms' => (new PresentationFormsNormalizer)->has($text),
         ];
     }
 
@@ -98,36 +103,16 @@ final class ArabicInspector
     /** Count all Unicode letters in the text. */
     private function countLetters(string $text): int
     {
-        $chars = preg_split('//u', $text, -1, PREG_SPLIT_NO_EMPTY);
-        if (! is_array($chars)) {
-            return 0;
-        }
+        $count = preg_match_all('/\p{L}/u', $text);
 
-        $count = 0;
-        foreach ($chars as $char) {
-            if (preg_match('/\p{L}/u', $char) === 1) {
-                $count++;
-            }
-        }
-
-        return $count;
+        return $count === false ? 0 : $count;
     }
 
     /** Count Arabic-script letters in the text. */
     private function countArabicLetters(string $text): int
     {
-        $chars = preg_split('//u', $text, -1, PREG_SPLIT_NO_EMPTY);
-        if (! is_array($chars)) {
-            return 0;
-        }
+        $count = preg_match_all('/(?=\p{Arabic})\p{L}/u', $text);
 
-        $count = 0;
-        foreach ($chars as $char) {
-            if (preg_match('/\p{L}/u', $char) === 1 && preg_match(ArabicPatterns::arabic(), $char) === 1) {
-                $count++;
-            }
-        }
-
-        return $count;
+        return $count === false ? 0 : $count;
     }
 }

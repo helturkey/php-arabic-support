@@ -36,13 +36,13 @@ final class ArabicSlug implements ValidationRule
         }
 
         if (! is_string($value)) {
-            $fail('The :attribute must be a valid slug.');
+            $fail('arabic-support::validation.arabic_slug')->translate();
 
             return;
         }
 
         if (preg_match(ArabicPatterns::slug($this->separator), $value) !== 1) {
-            $fail('The :attribute must be a valid Arabic slug.');
+            $fail('arabic-support::validation.arabic_slug')->translate();
         }
     }
 }

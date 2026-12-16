@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace ArabicSupport\Cleaning;
 
+use ArabicSupport\Compat\Regex;
 use ArabicSupport\Patterns\ArabicPatterns;
 
 /**
@@ -19,7 +20,7 @@ final class UnicodeSecurityCleaner
      */
     public function removeBidiControls(string $text): string
     {
-        return preg_replace(ArabicPatterns::bidiControls(), '', $text) ?? $text;
+        return Regex::replace(ArabicPatterns::bidiControls(), '', $text);
     }
 
     /**
@@ -27,7 +28,7 @@ final class UnicodeSecurityCleaner
      */
     public function removeZeroWidthCharacters(string $text): string
     {
-        return preg_replace(ArabicPatterns::zeroWidth(), '', $text) ?? $text;
+        return Regex::replace(ArabicPatterns::zeroWidth(), '', $text);
     }
 
     /**
@@ -41,7 +42,7 @@ final class UnicodeSecurityCleaner
             ? ArabicPatterns::controlExceptNewLines()
             : ArabicPatterns::allControlCharacters();
 
-        return preg_replace($pattern, '', $text) ?? $text;
+        return Regex::replace($pattern, '', $text);
     }
 
     /**

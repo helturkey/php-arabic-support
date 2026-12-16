@@ -41,12 +41,34 @@ trait HasArabicSearchKeys
         foreach ($this->arabicSearchableColumns() as $source => $target) {
             $value = $this->getAttribute($source);
 
-            if ($value === null) {
+            if (! is_scalar($value)) {
                 continue;
             }
 
             $this->setAttribute($target, Arabic::searchKey((string) $value));
         }
+
+        foreach ($this->arabicPhoneticColumns() as $source => $target) {
+            $value = $this->getAttribute($source);
+
+            if (! is_scalar($value)) {
+                continue;
+            }
+
+            $this->setAttribute($target, Arabic::phoneticKey((string) $value));
+        }
+    }
+
+    /**
+     * Get source => target columns for phonetic keys used in fuzzy name matching.
+     *
+     * Query them with Arabic::phoneticKey($input): "محمد" and "محمود" share a key.
+     *
+     * @return array<string, string>
+     */
+    protected function arabicPhoneticColumns(): array
+    {
+        return [];
     }
 
     /**

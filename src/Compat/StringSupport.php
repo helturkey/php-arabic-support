@@ -17,6 +17,9 @@ final class StringSupport
 {
     public const ENCODING = 'UTF-8';
 
+    /** Default trim character list (ASCII whitespace and NUL). */
+    public const DEFAULT_TRIM = " \n\r\t\v\0";
+
     /**
      * This class exposes static string helpers only.
      */
@@ -36,38 +39,30 @@ final class StringSupport
 
     /**
      * Trim characters from both sides of the string.
+     *
+     * With the default character list, all Unicode whitespace is trimmed on every
+     * PHP version. With a custom list, characters are matched as Unicode code
+     * points, so multibyte characters are never split.
      */
-    public static function trim(string $value, string $characters = " \n\r\t\v\0"): string
+    public static function trim(string $value, string $characters = self::DEFAULT_TRIM): string
     {
-        if ($characters === " \n\r\t\v\0" && function_exists('mb_trim')) {
-            return mb_trim($value);
-        }
-
-        return trim($value, $characters);
+        return self::trimWith($value, $characters, true, true);
     }
 
     /**
      * Trim characters from the right side of the string.
      */
-    public static function rtrim(string $value, string $characters = " \n\r\t\v\0"): string
+    public static function rtrim(string $value, string $characters = self::DEFAULT_TRIM): string
     {
-        if ($characters === " \n\r\t\v\0" && function_exists('mb_rtrim')) {
-            return mb_rtrim($value);
-        }
-
-        return rtrim($value, $characters);
+        return self::trimWith($value, $characters, false, true);
     }
 
     /**
      * Trim characters from the left side of the string.
      */
-    public static function ltrim(string $value, string $characters = " \n\r\t\v\0"): string
+    public static function ltrim(string $value, string $characters = self::DEFAULT_TRIM): string
     {
-        if ($characters === " \n\r\t\v\0" && function_exists('mb_ltrim')) {
-            return mb_ltrim($value);
-        }
-
-        return ltrim($value, $characters);
+        return self::trimWith($value, $characters, true, false);
     }
 
     /**
@@ -310,7 +305,45 @@ final class StringSupport
      */
     private static function safeRtrim(string $value): string
     {
-        return rtrim($value, " \n\r\t\v\0");
+        return rtrim($value, self::DEFAULT_TRIM);
+    }
+
+    /**
+     * Trim using a Unicode-aware character class.
+     */
+    private static function trimWith(string $value, string $characters, bool $left, bool $right): string
+    {
+        if ($characters === '') {
+            return $value;
+        }
+
+        if ($characters === self::DEFAULT_TRIM) {
+            $class = '\s\p{Z}\0';
+        } else {
+            $codePoints = preg_split('//u', $characters, -1, PREG_SPLIT_NO_EMPTY);
+
+            if ($codePoints === false) {
+                return match (true) {
+                    $left && $right => trim($value, $characters),
+                    $left => ltrim($value, $characters),
+                    default => rtrim($value, $characters),
+                };
+            }
+
+            $class = implode('', array_map(static fn (string $c): string => preg_quote($c, '/'), $codePoints));
+        }
+
+        $patterns = [];
+
+        if ($left) {
+            $patterns[] = '/^['.$class.']+/u';
+        }
+
+        if ($right) {
+            $patterns[] = '/['.$class.']+\z/u';
+        }
+
+        return Regex::replace($patterns, '', $value);
     }
 
     /**

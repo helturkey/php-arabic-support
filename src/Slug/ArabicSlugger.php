@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace ArabicSupport\Slug;
 
 use ArabicSupport\Cleaning\TextCleaner;
+use ArabicSupport\Compat\Regex;
 use ArabicSupport\Compat\StringSupport;
 use ArabicSupport\Enums\ArabicPolicy;
 use ArabicSupport\Enums\SlugMode;
@@ -52,8 +53,8 @@ final class ArabicSlugger
         $text = $this->punctuation->normalizeConjunctionWaw($text);
         $text = $this->normalizer->normalize($text, ArabicPolicy::Slug);
         $text = $this->limitWords($text, $maxWords);
-        $text = preg_replace('/[^\p{L}\p{N}]+/u', $separator, $text) ?: '';
-        $text = preg_replace('/'.preg_quote($separator, '/').'{2,}/u', $separator, $text) ?: '';
+        $text = Regex::replace('/[^\p{L}\p{N}]+/u', $separator, $text);
+        $text = $this->collapseSeparators($text, $separator);
         $text = StringSupport::trim($text, $separator);
         $text = $this->limitLength($text, $maxLength, $separator);
 
@@ -66,8 +67,8 @@ final class ArabicSlugger
         $text = $this->punctuation->normalizeConjunctionWaw($text);
         $text = $this->transliterator->toAscii($text);
         $text = $this->limitWords($text, $maxWords);
-        $text = preg_replace('/[^A-Za-z0-9]+/', $separator, $text) ?: '';
-        $text = preg_replace('/'.preg_quote($separator, '/').'{2,}/', $separator, $text) ?: '';
+        $text = Regex::replace('/[^A-Za-z0-9]+/', $separator, $text);
+        $text = $this->collapseSeparators($text, $separator);
         $text = StringSupport::trim($text, $separator);
         $text = $this->limitLength($text, $maxLength, $separator);
 
@@ -97,8 +98,20 @@ final class ArabicSlugger
         }
 
         $cut = StringSupport::substr($text, 0, $maxLength);
-        $cut = preg_replace('/'.preg_quote($separator, '/').'[^'.preg_quote($separator, '/').']*$/u', '', $cut) ?: $cut;
 
-        return StringSupport::trim($cut, $separator);
+        // Drop a trailing partial segment, but keep the hard cut when there is only one segment.
+        $shorter = Regex::replace('/'.preg_quote($separator, '/').'(?:(?!'.preg_quote($separator, '/').').)*$/us', '', $cut);
+
+        return StringSupport::trim($shorter !== '' ? $shorter : $cut, $separator);
+    }
+
+    /** Collapse repeated separators (including multi-character separators) into one. */
+    private function collapseSeparators(string $text, string $separator): string
+    {
+        if ($separator === '') {
+            return $text;
+        }
+
+        return Regex::replace('/(?:'.preg_quote($separator, '/').'){2,}/u', $separator, $text);
     }
 }

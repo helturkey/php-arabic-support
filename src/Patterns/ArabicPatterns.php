@@ -54,12 +54,17 @@ final class ArabicPatterns
 
     /**
      * Return a pattern that strips Arabic/Latin ordered-list prefixes from line starts.
+     *
+     * A prefix is a number followed by a delimiter ("1.", "1-", "1)", "1:", "1،") or a
+     * number in parentheses ("(1)"). Plain leading numbers ("2026 تقرير") and decimals
+     * ("3.14") are not list prefixes and are kept.
      */
     public static function orderedListPrefix(): string
     {
         $digits = self::charClass(self::ALL_DIGITS);
+        $delimiters = '[\\.\\-\\)\\:\\x{060C}]';
 
-        return '/^\\s*(?:\\('.$digits.'+\\)|'.$digits.'+)[\\.\\-\\)\\:\\x{060C}\\s]*\\s*/um';
+        return '/^[ \\t]*(?:\\('.$digits.'+\\)|'.$digits.'+'.$delimiters.'(?!'.$digits.'))'.'(?:'.$delimiters.'|[ \\t])*/um';
     }
 
     /**

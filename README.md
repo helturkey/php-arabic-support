@@ -2,7 +2,7 @@
 
 **Modern Arabic text support for PHP and Laravel.**
 
-PHP Arabic Support is a PHP-first package for Arabic-safe text operations: readable Unicode slugs, ASCII slugs, normalization policies, search keys, Arabic digits, text cleaning, safe filenames, excerpts, validation rules, Laravel macros, and Eloquent helper traits.
+PHP Arabic Support is a PHP-first package for Arabic-safe text operations: readable Unicode slugs, deterministic ASCII slugs, normalization policies, search keys, Arabic digits, text cleaning, safe filenames, excerpts, number-to-words and money amounts (تفقيط), Hijri dates, Arabic plural forms, wrong-keyboard-layout fixing, phonetic name matching, validation rules, Laravel macros, Twig filters, and Eloquent helper traits.
 
 ## Why this package is useful
 
@@ -52,7 +52,7 @@ ext-mbstring
 ext-intl
 ```
 
-The package includes fallbacks, but these extensions improve Unicode lowercase, normalization, transliteration, grapheme-aware length, and substring behavior.
+The package includes fallbacks and produces identical results with or without `ext-intl` for slugs, Hijri dates, and presentation-form conversion. The extensions improve Unicode lowercase, NFC normalization, grapheme-aware length, and substring behavior.
 
 ## Installation
 
@@ -71,7 +71,7 @@ Arabic::unicodeSlug('دليل المستخدم العربي 2026');
 // دليل-المستخدم-العربي-2026
 
 Arabic::asciiSlug('دليل المستخدم العربي 2026');
-// dlil-almstkhdm-alarby-2026
+// dlyl-almstkhdm-alarby-2026
 
 Arabic::slug('دليل المستخدم العربي 2026', SlugMode::Unicode);
 // دليل-المستخدم-العربي-2026
@@ -89,6 +89,36 @@ Arabic::limit('مُحَمَّد علي', 5, LengthUnit::Grapheme, '...');
 // مُحَ...
 ```
 
+## Numbers, money, dates, and plurals
+
+```php
+use ArabicSupport\Arabic;
+use ArabicSupport\Enums\Gender;
+
+Arabic::numberToWords(125);                     // مائة وخمسة وعشرون
+Arabic::numberToWords(3, Gender::Feminine);     // ثلاث
+Arabic::ordinal(21);                            // الحادي والعشرون
+
+Arabic::currencyToWords(125.5, 'EGP', suffix: 'فقط لا غير');
+// مائة وخمسة وعشرون جنيهًا مصريًا وخمسون قرشًا فقط لا غير
+
+Arabic::toHijri('2024-03-11')->format('l j F Y');   // الاثنين 1 رمضان 1445
+Arabic::fromHijri(1447, 9, 1)->format('Y-m-d');     // 2026-02-18
+Arabic::formatDate('2026-12-15', 'l j F Y');         // الثلاثاء 15 ديسمبر 2026
+
+Arabic::plural(3, 'لا كتب|كتاب واحد|كتابان|:count كتب|:count كتابًا|:count كتاب');
+// 3 كتب
+```
+
+## Input fixing and fuzzy matching
+
+```php
+Arabic::fixKeyboardLayout('hgsghl');            // السلام
+Arabic::normalizePresentationForms('ﺳﻼم ﷲ');      // سلام الله
+Arabic::phoneticKey('محمد') === Arabic::phoneticKey('محمود'); // true
+Arabic::soundsLike('ثروت', 'سروت');             // true
+```
+
 ## Laravel
 
 Laravel integration is optional. Plain PHP users do not install Laravel runtime dependencies.
@@ -100,7 +130,22 @@ Str::arabicSlug('دليل المستخدم');
 Str::arabicSearchKey('إدارة المبيعات');
 Str::stripArabicDiacritics('مُحَمَّد');
 Str::arabicExcerpt('<p>وصف منتج طويل</p>', 100);
+Str::arabicCurrency(125.5, 'SAR');
+Str::hijriDate('2024-03-11');
 ```
+
+Validation rules ship with Arabic and English messages: `GraphemeLength`, `NoExcessiveRepetition`, `ArabicNumeric`, `NoPresentationForms`, `HijriDate`, and the existing text, name, slug, and security rules.
+
+## Twig
+
+```php
+$twig->addExtension(new \ArabicSupport\Twig\ArabicExtension());
+// {{ 125.5|arabic_currency('EGP') }}  {{ date|hijri_date }}
+```
+
+## Related packages
+
+Stemming, tokenization, and morphology are intentionally not part of this package. Use [`helturkey/dujana-arabic-nlp`](https://packagist.org/packages/helturkey/dujana-arabic-nlp) for advanced search and [`helturkey/bidi`](https://packagist.org/packages/helturkey/bidi) for bidi reordering and letter shaping in PDF and image output.
 
 ## Documentation
 
@@ -114,7 +159,13 @@ English documentation:
 - [Direct Classes](docs/en/direct-classes.md)
 - [Security and Patterns](docs/en/security-and-patterns.md)
 - [Profanity Filtering](docs/en/profanity-filtering.md)
+- [Numbers and Money (تفقيط)](docs/en/numbers-and-money.md)
+- [Hijri Dates](docs/en/hijri-dates.md)
+- [Plurals](docs/en/plurals.md)
+- [Input Fixing and Matching](docs/en/input-and-matching.md)
 - [Examples](docs/en/examples.md)
+- [Upgrade Guide](UPGRADE.md)
+- [Changelog](CHANGELOG.md)
 
 Arabic documentation:
 
@@ -126,6 +177,10 @@ Arabic documentation:
 - [استخدام الأصناف مباشرة](docs/ar/direct-classes.md)
 - [الأمان والأنماط](docs/ar/security-and-patterns.md)
 - [فلترة الكلمات المحظورة](docs/ar/profanity-filtering.md)
+- [الأرقام والمبالغ (تفقيط)](docs/ar/numbers-and-money.md)
+- [التاريخ الهجري](docs/ar/hijri-dates.md)
+- [صيغ الجمع والعدد](docs/ar/plurals.md)
+- [تصحيح الإدخال والمطابقة](docs/ar/input-and-matching.md)
 - [أمثلة](docs/ar/examples.md)
 
 ## License

@@ -30,3 +30,7 @@ Arabic::normalize('مُدَرِّسَةٌ عَلَى', ArabicPolicy::Display);
 Arabic::normalize('مُدَرِّسَةٌ عَلَى', ArabicPolicy::Search);
 Arabic::normalize('قائِمةٌ تَجْرِيبيّة', ArabicPolicy::Slug);
 ```
+
+## أشكال العرض
+
+تحوّل سياسات `Display` و`Search` و`Slug` أشكال العرض العربية (`ﻻ` و`ﷲ` و`ﺳﻼم`) إلى حروف أساسية قبل أي خطوة أخرى، بينما تتركها `Strict` كما هي. راجع [تصحيح الإدخال والمطابقة](input-and-matching.md).

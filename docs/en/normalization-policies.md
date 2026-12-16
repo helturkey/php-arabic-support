@@ -30,3 +30,7 @@ Arabic::normalize('مُدَرِّسَةٌ عَلَى', ArabicPolicy::Display);
 Arabic::normalize('مُدَرِّسَةٌ عَلَى', ArabicPolicy::Search);
 Arabic::normalize('قائِمةٌ تَجْرِيبيّة', ArabicPolicy::Slug);
 ```
+
+## Presentation forms
+
+`Display`, `Search`, and `Slug` convert Arabic Presentation Forms (`ﻻ`, `ﷲ`, `ﺳﻼم`) to base letters before any other step. `Strict` leaves them untouched. See [Input Fixing and Matching](input-and-matching.md).

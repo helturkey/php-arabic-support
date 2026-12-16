@@ -23,6 +23,7 @@ use Normalizer;
  *
  *   Display  — "Clean for human eyes, keep spelling identity."
  *              Use for: names, headings, page content, previews.
+ *              Also converts Arabic Presentation Forms (ﻻ, ﷲ) to base letters.
  *
  *   Slug     — "Make this URL-safe while staying human-readable."
  *              Use for: Unicode slugs, readable URLs, filenames.
@@ -43,6 +44,7 @@ final class ArabicNormalizer
         private readonly DiacriticsStripper $diacritics = new DiacriticsStripper,
         private readonly TatweelStripper $tatweel = new TatweelStripper,
         private readonly WhitespaceNormalizer $whitespace = new WhitespaceNormalizer,
+        private readonly PresentationFormsNormalizer $presentationForms = new PresentationFormsNormalizer,
     ) {}
 
     /**
@@ -63,7 +65,8 @@ final class ArabicNormalizer
             return $text;
         }
 
-        // All remaining policies strip tatweel and normalize whitespace.
+        // All remaining policies convert presentation forms, strip tatweel, and normalize whitespace.
+        $text = $this->presentationForms->normalize($text);
         $text = $this->tatweel->strip($text);
         $text = $this->whitespace->normalize($text);
 
@@ -178,7 +181,13 @@ final class ArabicNormalizer
         return $this->normalize($text, ArabicPolicy::Search);
     }
 
-    /** Apply Unicode NFC normalization when the intl extension is available. */
+    /**
+     * Apply Unicode NFC normalization.
+     *
+     * Without ext-intl, the decomposed hamza and madda sequences of Arabic
+     * letters (for example alef + hamza above) are still composed so that text
+     * produced on macOS and iOS matches text produced elsewhere.
+     */
     private function applyNfc(string $text): string
     {
         if (class_exists(Normalizer::class)) {
@@ -188,6 +197,12 @@ final class ArabicNormalizer
             }
         }
 
-        return $text;
+        return strtr($text, [
+            "\u{0627}\u{0653}" => "\u{0622}", // alef + madda above => آ
+            "\u{0627}\u{0654}" => "\u{0623}", // alef + hamza above => أ
+            "\u{0627}\u{0655}" => "\u{0625}", // alef + hamza below => إ
+            "\u{0648}\u{0654}" => "\u{0624}", // waw + hamza above => ؤ
+            "\u{064A}\u{0654}" => "\u{0626}", // yeh + hamza above => ئ
+        ]);
     }
 }

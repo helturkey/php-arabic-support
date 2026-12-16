@@ -168,3 +168,35 @@ This page lists the public methods provided by PHP Arabic Support. Each method i
 - `ArabicPatterns::controlExceptNewLines(): string` — Returns a control-character regex that preserves new lines.
 - `ArabicPatterns::allControlCharacters(): string` — Returns the full Unicode control-character regex.
 - `ArabicPatterns::invisibleCharacters(): string` — Returns the combined invisible/security-sensitive regex.
+
+## Numbers, money, plurals, and dates
+
+- `Arabic::numberToWords(int|string $number, Gender $gender = Gender::Masculine, GrammaticalCase $case = GrammaticalCase::Nominative): string` — Spells a whole number up to 999,999,999,999,999.
+- `Arabic::ordinal(int $number, Gender $gender = Gender::Masculine, GrammaticalCase $case = GrammaticalCase::Nominative): string` — Spells an ordinal from 1 to 100.
+- `Arabic::currencyToWords(int|float|string $amount, Currency|string $currency = 'EGP', GrammaticalCase $case = GrammaticalCase::Nominative, ?string $suffix = null, bool $showZeroSubunits = false): string` — Spells a money amount with correct noun agreement.
+- `Arabic::plural(int|float|string $count, array|string $forms, DigitSet $digits = DigitSet::Latin): string` — Chooses the right noun form for a quantity.
+- `Arabic::pluralCategory(int|float|string $count): PluralCategory` — Returns the CLDR category (`zero`, `one`, `two`, `few`, `many`, `other`).
+- `Arabic::toHijri(DateTimeInterface|string $date, HijriCalendar $calendar = HijriCalendar::UmmAlQura, int $adjustDays = 0): HijriDate` — Converts a Gregorian date.
+- `Arabic::fromHijri(int $year, int $month, int $day, HijriCalendar $calendar = HijriCalendar::UmmAlQura): DateTimeImmutable` — Converts a Hijri date.
+- `Arabic::isHijriDate(string $value, HijriCalendar $calendar = HijriCalendar::UmmAlQura): bool` — Validates `YYYY-MM-DD` Hijri dates.
+- `Arabic::formatDate(DateTimeInterface|HijriDate|string $date, string $pattern = 'l j F Y', MonthNames $names = MonthNames::Standard, DigitSet $digits = DigitSet::Latin): string` — Formats with Arabic names.
+- `Arabic::hijriMonthName(int $month)`, `Arabic::monthName(int $month, MonthNames $names)`, `Arabic::weekdayName(int $weekday)` — Name lookups.
+- `Currency::get(string $code)`, `Currency::register(Currency $currency)`, `Currency::codes()` — Currency registry.
+- `HijriDate` — Immutable value object: `fromGregorian()`, `parse()`, `isValid()`, `toGregorian()`, `weekday()`, `daysInMonth()`, `monthName()`, `weekdayName()`, `addDays()`, `format()`.
+
+## Input fixing and matching
+
+- `Arabic::normalizePresentationForms(string $text): string` — Converts Arabic Presentation Forms (ﻻ, ﷲ) to base letters.
+- `Arabic::fixKeyboardLayout(string $text, KeyboardDirection $direction = KeyboardDirection::Auto, bool $convertPunctuation = true, bool $shiftedKeys = false): string` — Fixes text typed with the wrong keyboard layout.
+- `Arabic::phoneticKey(string $text, int $maxLength = 0): string` — Builds a phonetic key for fuzzy name matching.
+- `Arabic::soundsLike(string $first, string $second): bool` — Compares two names phonetically.
+- `Arabic::badWords(string $text, array|string|null $words = null, bool $collapseRepeats = false, bool $ignoreSeparators = false): array` — Returns matched blocked words.
+- `Arabic::toAscii(string $text, bool $normalize = true, TransliterationEngine $engine = TransliterationEngine::Builtin): string` — Transliterates to ASCII with a deterministic built-in table (or ICU).
+
+## Validation rules (Laravel)
+
+- `GraphemeLength(?int $min, ?int $max, LengthUnit $unit = LengthUnit::Grapheme)`
+- `NoExcessiveRepetition(int $max = 3)`
+- `ArabicNumeric(bool $allowDecimal = false, bool $allowSign = false)`
+- `NoPresentationForms()`
+- `HijriDate(HijriCalendar $calendar = HijriCalendar::UmmAlQura)`

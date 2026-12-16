@@ -14,31 +14,38 @@ use ArabicSupport\Normalization\TatweelStripper;
  *
  * The default behavior is conservative: it does not convert alef maqsura (ى)
  * to ya (ي), because that can change display names such as "عيسى".
+ *
+ * Word-level rules only apply at the start of a word, so letters inside a
+ * longer word are never rewritten.
  */
 final class ArabicNameNormalizer
 {
+    /** @var array<string,string> */
+    private const DEFAULT_CORRECTIONS = [
+        'احمد' => 'أحمد',
+        'امين' => 'أمين',
+        'اسامة' => 'أسامة',
+        'جمعه' => 'جمعة',
+        'امنة' => 'آمنة',
+        'ابان' => 'أبان',
+        'ابراهيم' => 'إبراهيم',
+        'اسحاق' => 'إسحاق',
+        'الياس' => 'إلياس',
+        'اسلام' => 'إسلام',
+        'اسماعيل' => 'إسماعيل',
+        'اليسع' => 'إليسع',
+    ];
+
     /** @var array<string,string> */
     private array $corrections;
 
     /**
      * @param  array<string,string>  $corrections  Optional spelling corrections keyed by normalized input.
+     *                                             When provided, they replace the built-in list.
      */
     public function __construct(array $corrections = [])
     {
-        $this->corrections = $corrections ?: [
-            'احمد' => 'أحمد',
-            'امين' => 'أمين',
-            'اسامة' => 'أسامة',
-            'جمعه' => 'جمعة',
-            'امنة' => 'آمنة',
-            'ابان' => 'أبان',
-            'ابراهيم' => 'إبراهيم',
-            'اسحاق' => 'إسحاق',
-            'الياس' => 'إلياس',
-            'اسلام' => 'إسلام',
-            'اسماعيل' => 'إسماعيل',
-            'اليسع' => 'إليسع',
-        ];
+        $this->corrections = $corrections ?: self::DEFAULT_CORRECTIONS;
     }
 
     /**
@@ -60,24 +67,18 @@ final class ArabicNameNormalizer
         $name = (new DiacriticsStripper)->strip($name, true);
         $name = $cleaner->normalizeInlineWhitespace($name);
 
-        $name = str_replace(
-            ['عبدال', 'ابوال', 'أبوال', ' ابن '],
-            ['عبد ال', 'أبو ال', 'أبو ال', ' بن '],
-            $name
-        );
-
-        if ($normalizeAlefMaqsura) {
-            $name = str_replace('ى', 'ي', $name);
-        }
-
-        if (StringSupport::startsWith($name, 'بن ')) {
-            $name = 'ابن '.StringSupport::substr($name, 3);
-        }
-
         $words = preg_split('/\s+/u', $name, -1, PREG_SPLIT_NO_EMPTY);
         if (! is_array($words)) {
             return $name;
         }
+
+        $words = $this->splitCompounds($words);
+
+        if ($normalizeAlefMaqsura) {
+            $words = array_map(static fn (string $word): string => str_replace('ى', 'ي', $word), $words);
+        }
+
+        $words = $this->normalizeSonOf($words);
 
         if ($maxWords > 0) {
             $words = array_slice($words, 0, $maxWords);
@@ -86,6 +87,7 @@ final class ArabicNameNormalizer
         if ($applyCorrections) {
             foreach ($words as $index => $word) {
                 $key = StringSupport::lower($word);
+
                 if (isset($this->corrections[$key])) {
                     $words[$index] = $this->corrections[$key];
                 }
@@ -93,5 +95,55 @@ final class ArabicNameNormalizer
         }
 
         return implode(' ', $words);
+    }
+
+    /**
+     * Split joined name prefixes into separate words: عبدالله => عبد الله, ابوالعلا => أبو العلا.
+     *
+     * @param  list<string>  $words
+     * @return list<string>
+     */
+    private function splitCompounds(array $words): array
+    {
+        $result = [];
+
+        foreach ($words as $word) {
+            if (preg_match('/^(عبد|ابو|أبو)(ال.+)$/u', $word, $matches) === 1) {
+                $prefix = $matches[1] === 'ابو' ? 'أبو' : $matches[1];
+                $result[] = $prefix;
+                $result[] = $matches[2];
+
+                continue;
+            }
+
+            $result[] = $word;
+        }
+
+        return $result;
+    }
+
+    /**
+     * Use "ابن" at the start of a name and "بن" between words.
+     *
+     * @param  list<string>  $words
+     * @return list<string>
+     */
+    private function normalizeSonOf(array $words): array
+    {
+        foreach ($words as $index => $word) {
+            if ($index === 0) {
+                if ($word === 'بن' && count($words) > 1) {
+                    $words[$index] = 'ابن';
+                }
+
+                continue;
+            }
+
+            if ($word === 'ابن') {
+                $words[$index] = 'بن';
+            }
+        }
+
+        return $words;
     }
 }

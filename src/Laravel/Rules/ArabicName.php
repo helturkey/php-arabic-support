@@ -29,7 +29,7 @@ final class ArabicName implements ValidationRule
         }
 
         if (! is_string($value)) {
-            $fail('The :attribute must be a valid Arabic name.');
+            $fail('arabic-support::validation.arabic_name')->translate();
 
             return;
         }
@@ -37,19 +37,19 @@ final class ArabicName implements ValidationRule
         $value = trim($value);
 
         if ($value === '') {
-            $fail('The :attribute must be a valid Arabic name.');
+            $fail('arabic-support::validation.arabic_name')->translate();
 
             return;
         }
 
         if (preg_match(ArabicPatterns::arabic(), $value) !== 1) {
-            $fail('The :attribute must contain Arabic characters.');
+            $fail('arabic-support::validation.arabic_name_needs_arabic')->translate();
 
             return;
         }
 
         if (preg_match(ArabicPatterns::arabicName(), $value) !== 1) {
-            $fail('The :attribute contains unsupported characters.');
+            $fail('arabic-support::validation.arabic_name_unsupported')->translate();
         }
     }
 }

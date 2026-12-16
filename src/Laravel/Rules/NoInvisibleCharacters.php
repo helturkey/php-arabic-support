@@ -40,7 +40,7 @@ final class NoInvisibleCharacters implements ValidationRule
         }
 
         if ($this->cleaner->hasInvisibleCharacters($value)) {
-            $fail('The :attribute contains unsupported invisible characters.');
+            $fail('arabic-support::validation.no_invisible_characters')->translate();
         }
     }
 }

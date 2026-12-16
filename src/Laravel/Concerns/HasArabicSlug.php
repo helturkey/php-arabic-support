@@ -8,6 +8,7 @@ use ArabicSupport\Arabic;
 use ArabicSupport\Enums\SlugMode;
 use Closure;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\SoftDeletingScope;
 
 /**
  * Eloquent concern that fills a slug column from a source attribute before saving.
@@ -56,7 +57,13 @@ trait HasArabicSlug
             return;
         }
 
-        $base = Arabic::slug((string) $sourceValue, $mode);
+        $base = Arabic::slug(
+            (string) $sourceValue,
+            $mode,
+            $this->arabicSlugSeparator(),
+            $this->arabicSlugMaxWords(),
+            $this->arabicSlugMaxLength(),
+        );
 
         if ($base === '') {
             return;
@@ -86,7 +93,61 @@ trait HasArabicSlug
      */
     protected function arabicSlugMode(): SlugMode
     {
-        return SlugMode::Unicode;
+        $mode = $this->arabicSlugConfig('mode', SlugMode::Unicode);
+
+        if ($mode instanceof SlugMode) {
+            return $mode;
+        }
+
+        return is_string($mode) ? (SlugMode::tryFrom($mode) ?? SlugMode::Unicode) : SlugMode::Unicode;
+    }
+
+    /**
+     * Get the separator placed between slug words.
+     *
+     * Defaults to the "php-arabic-support.slug.separator" config value.
+     */
+    protected function arabicSlugSeparator(): string
+    {
+        $separator = $this->arabicSlugConfig('separator', '-');
+
+        return is_string($separator) && $separator !== '' ? $separator : '-';
+    }
+
+    /**
+     * Get the maximum number of words in a generated slug (0 = unlimited).
+     *
+     * Defaults to the "php-arabic-support.slug.max_words" config value.
+     */
+    protected function arabicSlugMaxWords(): int
+    {
+        $value = $this->arabicSlugConfig('max_words', 8);
+
+        return is_int($value) ? $value : 8;
+    }
+
+    /**
+     * Get the maximum slug length (0 = unlimited).
+     *
+     * Defaults to the "php-arabic-support.slug.max_length" config value.
+     */
+    protected function arabicSlugMaxLength(): int
+    {
+        $value = $this->arabicSlugConfig('max_length', 180);
+
+        return is_int($value) ? $value : 180;
+    }
+
+    /**
+     * Read a value from the "php-arabic-support.slug" config section.
+     */
+    private function arabicSlugConfig(string $key, mixed $default): mixed
+    {
+        if (! function_exists('config')) {
+            return $default;
+        }
+
+        return \config('php-arabic-support.slug.'.$key, $default);
     }
 
     /**
@@ -127,15 +188,17 @@ trait HasArabicSlug
     /**
      * Generate a unique slug by appending an incrementing number.
      *
-     * Example: product-title, product-title-2, product-title-3.
+     * Example: product-title, product-title-2, product-title-3 (using the configured separator).
      */
     protected function makeNumberedArabicSlug(string $base, string $column): string
     {
         $slug = $base;
         $counter = 2;
 
+        $separator = $this->arabicSlugSeparator();
+
         while ($this->arabicSlugExists($column, $slug)) {
-            $slug = $base.'-'.$counter;
+            $slug = $base.$separator.$counter;
             $counter++;
         }
 
@@ -148,6 +211,9 @@ trait HasArabicSlug
     protected function arabicSlugExists(string $column, string $slug): bool
     {
         $query = self::query()->where($column, $slug);
+
+        // Soft-deleted rows still hold their slug in a unique index, so include them.
+        $query->withoutGlobalScope(SoftDeletingScope::class);
 
         if ($this->exists) {
             $query->where($this->getKeyName(), '!=', $this->getKey());

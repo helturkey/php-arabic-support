@@ -37,9 +37,23 @@ final class NoBadWords implements ValidationRule
             $this->words ?? $this->configuredWords()
         );
 
-        if ((new ProfanityFilter($words))->contains($value)) {
-            $fail('The :attribute contains unsupported words.');
+        $filter = new ProfanityFilter(
+            $words,
+            (bool) $this->config('profanity.collapse_repeats', false),
+            (bool) $this->config('profanity.ignore_separators', false),
+        );
+
+        if ($filter->contains($value)) {
+            $fail('arabic-support::validation.no_bad_words')->translate();
         }
+    }
+
+    /**
+     * Read a value from the Laravel config.
+     */
+    private function config(string $key, mixed $default = null): mixed
+    {
+        return function_exists('config') ? \config('php-arabic-support.'.$key, $default) : $default;
     }
 
     /**

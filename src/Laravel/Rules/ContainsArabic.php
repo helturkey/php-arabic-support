@@ -23,7 +23,7 @@ final class ContainsArabic implements ValidationRule
         }
 
         if (! is_string($value) || ! Arabic::containsArabic($value)) {
-            $fail('The :attribute must contain at least one Arabic character.');
+            $fail('arabic-support::validation.contains_arabic')->translate();
         }
     }
 }

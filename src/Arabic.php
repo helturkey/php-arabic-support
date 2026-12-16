@@ -7,24 +7,43 @@ namespace ArabicSupport;
 use ArabicSupport\Cleaning\OrderedListPrefixStripper;
 use ArabicSupport\Cleaning\TextCleaner;
 use ArabicSupport\Cleaning\UnicodeSecurityCleaner;
+use ArabicSupport\Compat\Regex;
 use ArabicSupport\Compat\StringSupport;
+use ArabicSupport\Date\ArabicDateFormatter;
+use ArabicSupport\Date\ArabicDateNames;
+use ArabicSupport\Date\HijriDate;
 use ArabicSupport\Enums\ArabicPolicy;
 use ArabicSupport\Enums\DigitSet;
+use ArabicSupport\Enums\Gender;
+use ArabicSupport\Enums\GrammaticalCase;
 use ArabicSupport\Enums\HamzaPolicy;
+use ArabicSupport\Enums\HijriCalendar;
+use ArabicSupport\Enums\KeyboardDirection;
 use ArabicSupport\Enums\LengthUnit;
+use ArabicSupport\Enums\MonthNames;
+use ArabicSupport\Enums\PluralCategory;
 use ArabicSupport\Enums\SlugMode;
 use ArabicSupport\Enums\TaMarbutaPolicy;
+use ArabicSupport\Enums\TransliterationEngine;
 use ArabicSupport\Excerpt\TextExcerpt;
 use ArabicSupport\Filtering\ProfanityFilter;
 use ArabicSupport\Filtering\ProfanityWordsLoader;
+use ArabicSupport\Input\KeyboardLayoutConverter;
 use ArabicSupport\Names\ArabicNameNormalizer;
 use ArabicSupport\Normalization\ArabicNormalizer;
 use ArabicSupport\Normalization\DiacriticsStripper;
+use ArabicSupport\Normalization\PresentationFormsNormalizer;
 use ArabicSupport\Normalization\TatweelStripper;
 use ArabicSupport\Numbers\ArabicDigits;
+use ArabicSupport\Numbers\ArabicNumberToWords;
+use ArabicSupport\Numbers\Currency;
+use ArabicSupport\Phonetic\ArabicPhoneticKey;
+use ArabicSupport\Plural\ArabicPluralizer;
 use ArabicSupport\Punctuation\ArabicPunctuation;
 use ArabicSupport\Slug\ArabicSlugger;
 use ArabicSupport\Slug\ArabicTransliterator;
+use DateTimeImmutable;
+use DateTimeInterface;
 
 /**
  * Static convenience API for PHP Arabic Support.
@@ -182,9 +201,9 @@ final class Arabic
     }
 
     /** Convert Arabic text to a Latin/ASCII approximation. */
-    public static function toAscii(string $text, bool $normalize = true): string
+    public static function toAscii(string $text, bool $normalize = true, TransliterationEngine $engine = TransliterationEngine::Builtin): string
     {
-        return (new ArabicTransliterator)->toAscii($text, $normalize);
+        return (new ArabicTransliterator)->toAscii($text, $normalize, $engine);
     }
 
     /** Convert Arabic-Indic and Eastern Arabic digits to Latin digits. */
@@ -245,9 +264,16 @@ final class Arabic
         return (new ArabicPunctuation)->normalizeConjunctionWaw($text);
     }
 
-    /** Create a filesystem-friendly filename while preserving readable Arabic. */
+    /**
+     * Create a filesystem-friendly filename while preserving readable Arabic.
+     *
+     * The result never exceeds 255 UTF-8 bytes (the limit of most filesystems),
+     * never contains path separators or control characters, and never uses a
+     * reserved Windows device name such as "con" or "nul".
+     */
     public static function safeFilename(string $filename, string $separator = '-'): string
     {
+        $filename = Regex::scrub($filename);
         $extension = '';
         $base = $filename;
 
@@ -257,12 +283,24 @@ final class Arabic
             $base = substr($filename, 0, $lastDot);
         }
 
+        $extension = Regex::replace('/[^A-Za-z0-9.]/', '', $extension);
+        $extension = $extension === '.' ? '' : substr($extension, 0, 16);
+
         $base = self::unicodeSlug($base, $separator, 0, 180);
+
         if ($base === '') {
             $base = 'file';
         }
 
-        $extension = preg_replace('/[^A-Za-z0-9.]/', '', $extension) ?: '';
+        if (preg_match('/^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])$/i', $base) === 1) {
+            $base .= $separator.'file';
+        }
+
+        $maxBaseBytes = 255 - strlen($extension);
+
+        if (strlen($base) > $maxBaseBytes) {
+            $base = StringSupport::trim(StringSupport::byteSubstr($base, 0, $maxBaseBytes), $separator);
+        }
 
         return $base.$extension;
     }
@@ -306,7 +344,7 @@ final class Arabic
     /**
      * Inspect text and return useful diagnostics.
      *
-     * @return array{characters:int, words:int, arabic_ratio:float, has_arabic:bool, is_arabic:bool, has_diacritics:bool, has_tatweel:bool, has_html:bool, has_arabic_digits:bool, has_bidi_controls:bool, has_invisible_chars:bool, has_suspicious_unicode:bool}
+     * @return array{characters:int, words:int, arabic_ratio:float, has_arabic:bool, is_arabic:bool, has_diacritics:bool, has_tatweel:bool, has_html:bool, has_arabic_digits:bool, has_bidi_controls:bool, has_invisible_chars:bool, has_suspicious_unicode:bool, has_presentation_forms:bool}
      */
     public static function inspect(string $text): array
     {
@@ -316,13 +354,26 @@ final class Arabic
     /**
      * Determine whether text contains blocked words.
      *
-     * @param  list<string>|string|null  $words  Array of words, TXT path, JSON path, or null.
+     * @param  list<string>|string|null  $words  Words, a TXT/JSON file path, or nested sources.
+     * @param  bool  $collapseRepeats  Match stretched words such as "شرررير".
+     * @param  bool  $ignoreSeparators  Match words broken up by dots or spaces such as "ش.ر.ي.ر".
      */
-    public static function containsBadWords(string $text, array|string|null $words = null): bool
+    public static function containsBadWords(string $text, array|string|null $words = null, bool $collapseRepeats = false, bool $ignoreSeparators = false): bool
+    {
+        return self::badWords($text, $words, $collapseRepeats, $ignoreSeparators) !== [];
+    }
+
+    /**
+     * Return the blocked words found in the text.
+     *
+     * @param  list<string>|string|null  $words  Words, a TXT/JSON file path, or nested sources.
+     * @return list<string>
+     */
+    public static function badWords(string $text, array|string|null $words = null, bool $collapseRepeats = false, bool $ignoreSeparators = false): array
     {
         $loadedWords = (new ProfanityWordsLoader)->load($words);
 
-        return (new ProfanityFilter($loadedWords))->contains($text);
+        return (new ProfanityFilter($loadedWords, $collapseRepeats, $ignoreSeparators))->matches($text);
     }
 
     /**
@@ -363,5 +414,169 @@ final class Arabic
     public static function limit(string $text, int $limit, LengthUnit $unit = LengthUnit::Grapheme, string $end = '...'): string
     {
         return StringSupport::limit($text, $limit, $unit, $end);
+    }
+
+    /**
+     * Convert Arabic Presentation Forms (ﻻ, ﷲ, ﺳﻼم) back to base Arabic letters.
+     */
+    public static function normalizePresentationForms(string $text): string
+    {
+        return (new PresentationFormsNormalizer)->normalize($text);
+    }
+
+    /**
+     * Fix text typed with the wrong keyboard layout: "hgsghl" => "السلام".
+     *
+     * @param  bool  $convertPunctuation  Also convert ; ' , . / [ ] ` keys, which are letters on the Arabic layout.
+     * @param  bool  $shiftedKeys  Treat uppercase Latin letters as Shift key presses (H => أ).
+     */
+    public static function fixKeyboardLayout(
+        string $text,
+        KeyboardDirection $direction = KeyboardDirection::Auto,
+        bool $convertPunctuation = true,
+        bool $shiftedKeys = false,
+    ): string {
+        return (new KeyboardLayoutConverter)->convert($text, $direction, $convertPunctuation, $shiftedKeys);
+    }
+
+    /**
+     * Build a phonetic key for fuzzy name matching: محمد / محمود => MHMD.
+     *
+     * @param  int  $maxLength  Truncate the key to this length; 0 keeps the whole key.
+     */
+    public static function phoneticKey(string $text, int $maxLength = 0): string
+    {
+        return (new ArabicPhoneticKey)->key($text, $maxLength);
+    }
+
+    /**
+     * Determine whether two names are phonetically equivalent.
+     */
+    public static function soundsLike(string $first, string $second): bool
+    {
+        return (new ArabicPhoneticKey)->matches($first, $second);
+    }
+
+    /**
+     * Spell a whole number in Arabic words: 125 => "مائة وخمسة وعشرون".
+     *
+     * @param  int|string  $number  Whole number up to 999,999,999,999,999.
+     * @param  Gender  $gender  Gender of the counted noun.
+     */
+    public static function numberToWords(int|string $number, Gender $gender = Gender::Masculine, GrammaticalCase $case = GrammaticalCase::Nominative): string
+    {
+        return (new ArabicNumberToWords)->cardinal($number, $gender, $case);
+    }
+
+    /**
+     * Spell an ordinal number from 1 to 100: 3 => "الثالث".
+     */
+    public static function ordinal(int $number, Gender $gender = Gender::Masculine, GrammaticalCase $case = GrammaticalCase::Nominative): string
+    {
+        return (new ArabicNumberToWords)->ordinal($number, $gender, $case);
+    }
+
+    /**
+     * Spell a money amount with currency names (تفقيط).
+     *
+     * @param  int|float|string  $amount  Amount in major units; decimals are rounded half-up to the currency subunit.
+     * @param  Currency|string  $currency  A Currency or ISO code such as "EGP", "SAR", "AED", "USD".
+     * @param  string|null  $suffix  Optional closing phrase such as "فقط لا غير".
+     */
+    public static function currencyToWords(
+        int|float|string $amount,
+        Currency|string $currency = 'EGP',
+        GrammaticalCase $case = GrammaticalCase::Nominative,
+        ?string $suffix = null,
+        bool $showZeroSubunits = false,
+    ): string {
+        return (new ArabicNumberToWords)->currency($amount, $currency, $case, $suffix, $showZeroSubunits);
+    }
+
+    /**
+     * Choose the right Arabic noun form for a quantity.
+     *
+     * Forms are keyed by CLDR category (zero, one, two, few, many, other) or given
+     * as "zero|one|two|few|many|other". The :count placeholder is replaced by the number.
+     *
+     * @param  array<string,string>|string  $forms
+     */
+    public static function plural(int|float|string $count, array|string $forms, DigitSet $digits = DigitSet::Latin): string
+    {
+        return (new ArabicPluralizer)->format($count, $forms, $digits);
+    }
+
+    /**
+     * Get the Arabic plural category (zero, one, two, few, many, other) of a number.
+     */
+    public static function pluralCategory(int|float|string $count): PluralCategory
+    {
+        return (new ArabicPluralizer)->category($count);
+    }
+
+    /**
+     * Convert a Gregorian date to a Hijri date.
+     *
+     * @param  int  $adjustDays  Moon-sighting offset in days (for example -1 or 1).
+     */
+    public static function toHijri(DateTimeInterface|string $date, HijriCalendar $calendar = HijriCalendar::UmmAlQura, int $adjustDays = 0): HijriDate
+    {
+        return HijriDate::fromGregorian($date, $calendar, $adjustDays);
+    }
+
+    /**
+     * Convert a Hijri date to a Gregorian date.
+     */
+    public static function fromHijri(int $year, int $month, int $day, HijriCalendar $calendar = HijriCalendar::UmmAlQura): DateTimeImmutable
+    {
+        return (new HijriDate($year, $month, $day, $calendar))->toGregorian();
+    }
+
+    /**
+     * Determine whether a string such as "1447-09-01" is a valid Hijri date.
+     */
+    public static function isHijriDate(string $value, HijriCalendar $calendar = HijriCalendar::UmmAlQura): bool
+    {
+        return HijriDate::isValid($value, $calendar);
+    }
+
+    /**
+     * Format a Gregorian or Hijri date with Arabic month and weekday names.
+     *
+     * Tokens: d j m n F M Y y l D H G h g i s A a. Escape literals with a backslash.
+     */
+    public static function formatDate(
+        DateTimeInterface|HijriDate|string $date,
+        string $pattern = 'l j F Y',
+        MonthNames $names = MonthNames::Standard,
+        DigitSet $digits = DigitSet::Latin,
+    ): string {
+        $date = is_string($date) ? new DateTimeImmutable($date) : $date;
+
+        return (new ArabicDateFormatter)->format($date, $pattern, $names, $digits);
+    }
+
+    /**
+     * Get a Hijri month name (1 = محرم ... 12 = ذو الحجة).
+     */
+    public static function hijriMonthName(int $month): string
+    {
+        return ArabicDateNames::hijriMonth($month);
+    }
+
+    /**
+     * Get a Gregorian month name in Arabic (1 = يناير ... 12 = ديسمبر).
+     */
+    public static function monthName(int $month, MonthNames $names = MonthNames::Standard): string
+    {
+        return ArabicDateNames::gregorianMonth($month, $names);
+    }
+
+    /**
+     * Get an Arabic weekday name (0 = الأحد ... 6 = السبت).
+     */
+    public static function weekdayName(int $weekday): string
+    {
+        return ArabicDateNames::weekday($weekday);
     }
 }

@@ -4,10 +4,21 @@ declare(strict_types=1);
 
 namespace ArabicSupport;
 
+use ArabicSupport\Date\HijriDate;
 use ArabicSupport\Enums\ArabicPolicy;
 use ArabicSupport\Enums\DigitSet;
+use ArabicSupport\Enums\Gender;
+use ArabicSupport\Enums\GrammaticalCase;
+use ArabicSupport\Enums\HijriCalendar;
+use ArabicSupport\Enums\KeyboardDirection;
 use ArabicSupport\Enums\LengthUnit;
+use ArabicSupport\Enums\MonthNames;
+use ArabicSupport\Enums\PluralCategory;
 use ArabicSupport\Enums\SlugMode;
+use ArabicSupport\Enums\TransliterationEngine;
+use ArabicSupport\Numbers\Currency;
+use DateTimeImmutable;
+use DateTimeInterface;
 
 /**
  * Instance API used by the Laravel service container and facade.
@@ -84,9 +95,9 @@ final class ArabicManager
     }
 
     /** Convert Arabic text to a Latin/ASCII approximation. */
-    public function toAscii(string $text, bool $normalize = true): string
+    public function toAscii(string $text, bool $normalize = true, TransliterationEngine $engine = TransliterationEngine::Builtin): string
     {
-        return Arabic::toAscii($text, $normalize);
+        return Arabic::toAscii($text, $normalize, $engine);
     }
 
     /** Convert Arabic-Indic and Eastern Arabic/Persian digits to Latin digits. */
@@ -238,13 +249,34 @@ final class ArabicManager
     }
 
     /**
-     * Determine whether the text contains any configured blocked words.
+     * Determine whether the text contains blocked words.
+     *
+     * When $words is null, the words and matching options from the
+     * "php-arabic-support.profanity" Laravel config are used.
      *
      * @param  array<array-key, mixed>|string|null  $words  Words array, TXT path, JSON path, mixed source, or null.
      */
     public function containsBadWords(string $text, array|string|null $words = null): bool
     {
-        return Arabic::containsBadWords($text, $words);
+        return $this->badWords($text, $words) !== [];
+    }
+
+    /**
+     * Return the blocked words found in the text.
+     *
+     * @param  array<array-key, mixed>|string|null  $words  Words array, TXT path, JSON path, mixed source, or null.
+     * @return list<string>
+     */
+    public function badWords(string $text, array|string|null $words = null): array
+    {
+        $words ??= $this->configuredWords();
+
+        return Arabic::badWords(
+            $text,
+            $words,
+            (bool) $this->config('profanity.collapse_repeats', false),
+            (bool) $this->config('profanity.ignore_separators', false),
+        );
     }
 
     /** Return text length using the selected unit. */
@@ -281,5 +313,159 @@ final class ArabicManager
     public function limit(string $text, int $limit, LengthUnit $unit = LengthUnit::Grapheme, string $end = '...'): string
     {
         return Arabic::limit($text, $limit, $unit, $end);
+    }
+
+    /** Convert Arabic Presentation Forms back to base Arabic letters. */
+    public function normalizePresentationForms(string $text): string
+    {
+        return Arabic::normalizePresentationForms($text);
+    }
+
+    /** Fix text typed with the wrong keyboard layout: "hgsghl" => "السلام". */
+    public function fixKeyboardLayout(
+        string $text,
+        KeyboardDirection $direction = KeyboardDirection::Auto,
+        bool $convertPunctuation = true,
+        bool $shiftedKeys = false,
+    ): string {
+        return Arabic::fixKeyboardLayout($text, $direction, $convertPunctuation, $shiftedKeys);
+    }
+
+    /** Build a phonetic key for fuzzy name matching: محمد / محمود => MHMD. */
+    public function phoneticKey(string $text, int $maxLength = 0): string
+    {
+        return Arabic::phoneticKey($text, $maxLength);
+    }
+
+    /** Determine whether two names are phonetically equivalent. */
+    public function soundsLike(string $first, string $second): bool
+    {
+        return Arabic::soundsLike($first, $second);
+    }
+
+    /** Spell a whole number in Arabic words: 125 => "مائة وخمسة وعشرون". */
+    public function numberToWords(int|string $number, Gender $gender = Gender::Masculine, GrammaticalCase $case = GrammaticalCase::Nominative): string
+    {
+        return Arabic::numberToWords($number, $gender, $case);
+    }
+
+    /** Spell an ordinal number from 1 to 100: 3 => "الثالث". */
+    public function ordinal(int $number, Gender $gender = Gender::Masculine, GrammaticalCase $case = GrammaticalCase::Nominative): string
+    {
+        return Arabic::ordinal($number, $gender, $case);
+    }
+
+    /**
+     * Spell a money amount with currency names (تفقيط).
+     *
+     * When $currency or $suffix is null, the "php-arabic-support.currency" config values are used.
+     */
+    public function currencyToWords(
+        int|float|string $amount,
+        Currency|string|null $currency = null,
+        GrammaticalCase $case = GrammaticalCase::Nominative,
+        ?string $suffix = null,
+        bool $showZeroSubunits = false,
+    ): string {
+        $currency ??= $this->configuredString('currency.default') ?? 'EGP';
+        $suffix ??= $this->configuredString('currency.suffix');
+
+        return Arabic::currencyToWords($amount, $currency, $case, $suffix, $showZeroSubunits);
+    }
+
+    /**
+     * Choose the right Arabic noun form for a quantity.
+     *
+     * @param  array<string,string>|string  $forms
+     */
+    public function plural(int|float|string $count, array|string $forms, DigitSet $digits = DigitSet::Latin): string
+    {
+        return Arabic::plural($count, $forms, $digits);
+    }
+
+    /** Get the Arabic plural category (zero, one, two, few, many, other) of a number. */
+    public function pluralCategory(int|float|string $count): PluralCategory
+    {
+        return Arabic::pluralCategory($count);
+    }
+
+    /** Convert a Gregorian date to a Hijri date. */
+    public function toHijri(DateTimeInterface|string $date, HijriCalendar $calendar = HijriCalendar::UmmAlQura, int $adjustDays = 0): HijriDate
+    {
+        return Arabic::toHijri($date, $calendar, $adjustDays);
+    }
+
+    /** Convert a Hijri date to a Gregorian date. */
+    public function fromHijri(int $year, int $month, int $day, HijriCalendar $calendar = HijriCalendar::UmmAlQura): DateTimeImmutable
+    {
+        return Arabic::fromHijri($year, $month, $day, $calendar);
+    }
+
+    /** Determine whether a string such as "1447-09-01" is a valid Hijri date. */
+    public function isHijriDate(string $value, HijriCalendar $calendar = HijriCalendar::UmmAlQura): bool
+    {
+        return Arabic::isHijriDate($value, $calendar);
+    }
+
+    /** Format a Gregorian or Hijri date with Arabic month and weekday names. */
+    public function formatDate(
+        DateTimeInterface|HijriDate|string $date,
+        string $pattern = 'l j F Y',
+        MonthNames $names = MonthNames::Standard,
+        DigitSet $digits = DigitSet::Latin,
+    ): string {
+        return Arabic::formatDate($date, $pattern, $names, $digits);
+    }
+
+    /** Get a Hijri month name (1 = محرم ... 12 = ذو الحجة). */
+    public function hijriMonthName(int $month): string
+    {
+        return Arabic::hijriMonthName($month);
+    }
+
+    /** Get a Gregorian month name in Arabic. */
+    public function monthName(int $month, MonthNames $names = MonthNames::Standard): string
+    {
+        return Arabic::monthName($month, $names);
+    }
+
+    /** Get an Arabic weekday name (0 = الأحد ... 6 = السبت). */
+    public function weekdayName(int $weekday): string
+    {
+        return Arabic::weekdayName($weekday);
+    }
+
+    /**
+     * Read a value from the Laravel config, or return the default outside Laravel.
+     */
+    private function config(string $key, mixed $default = null): mixed
+    {
+        if (! function_exists('config')) {
+            return $default;
+        }
+
+        return \config('php-arabic-support.'.$key, $default);
+    }
+
+    /**
+     * Read a string config value, or null when it is missing or empty.
+     */
+    private function configuredString(string $key): ?string
+    {
+        $value = $this->config($key);
+
+        return is_string($value) && trim($value) !== '' ? $value : null;
+    }
+
+    /**
+     * Read the configured blocked words.
+     *
+     * @return array<array-key, mixed>|string
+     */
+    private function configuredWords(): array|string
+    {
+        $words = $this->config('profanity.words', []);
+
+        return is_array($words) || is_string($words) ? $words : [];
     }
 }

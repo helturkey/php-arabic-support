@@ -48,3 +48,23 @@ use ArabicSupport\Laravel\Rules\NoBadWords;
 ```
 
 When no constructor source is provided, the rule reads `php-arabic-support.profanity.words` from config.
+
+## Matching options
+
+Words and text are compared as search keys, so alef forms, diacritics, tatweel, and digit sets never prevent a match. Two opt-in options catch common evasion tricks. Both raise recall and can raise false positives, so they are off by default.
+
+```php
+Arabic::containsBadWords('انت شرررير', ['شرير'], collapseRepeats: true);   // true
+Arabic::containsBadWords('انت ش.ر.ي.ر', ['شرير'], ignoreSeparators: true); // true
+Arabic::badWords('انت شرير', ['شرير', 'سيء']);                              // ['شرير']
+```
+
+With Laravel, `Arabic::containsBadWords($text)` and `new NoBadWords()` read these keys from `config/php-arabic-support.php`:
+
+```php
+'profanity' => [
+    'words' => [resource_path('profanity/arabic.txt')],
+    'collapse_repeats' => false,
+    'ignore_separators' => false,
+],
+```

@@ -22,17 +22,23 @@ final class UniqueSlugger
      * Generate a unique slug.
      *
      * The callback receives the candidate slug and must return true when it
-     * already exists in storage.
+     * already exists in storage. After $maxAttempts numbered candidates, a random
+     * suffix is used so a misbehaving callback cannot cause an infinite loop.
      *
      * @param  callable(string):bool  $exists
      */
-    public function unique(string $text, callable $exists, SlugMode $mode = SlugMode::Unicode, string $separator = '-'): string
+    public function unique(string $text, callable $exists, SlugMode $mode = SlugMode::Unicode, string $separator = '-', int $maxAttempts = 1000): string
     {
         $base = $this->slugger->slug($text, $mode, $separator);
         $slug = $base;
         $counter = 2;
 
         while ($exists($slug)) {
+            if ($counter > $maxAttempts) {
+                // A callback that always reports a collision must not loop forever.
+                return $base.$separator.bin2hex(random_bytes(4));
+            }
+
             $slug = $base.$separator.$counter;
             $counter++;
         }
