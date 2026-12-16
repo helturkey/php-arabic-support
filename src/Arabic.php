@@ -354,7 +354,7 @@ final class Arabic
     /**
      * Determine whether text contains blocked words.
      *
-     * @param  list<string>|string|null  $words  Words, a TXT/JSON file path, or nested sources.
+     * @param  array<array-key, mixed>|string|null  $words  Words, nested sources, or a TXT/JSON file path.
      * @param  bool  $collapseRepeats  Match stretched words such as "شرررير".
      * @param  bool  $ignoreSeparators  Match words broken up by dots or spaces such as "ش.ر.ي.ر".
      */
@@ -366,7 +366,7 @@ final class Arabic
     /**
      * Return the blocked words found in the text.
      *
-     * @param  list<string>|string|null  $words  Words, a TXT/JSON file path, or nested sources.
+     * @param  array<array-key, mixed>|string|null  $words  Words, nested sources, or a TXT/JSON file path.
      * @return list<string>
      */
     public static function badWords(string $text, array|string|null $words = null, bool $collapseRepeats = false, bool $ignoreSeparators = false): array

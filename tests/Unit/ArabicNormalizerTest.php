@@ -1006,17 +1006,15 @@ final class ArabicNormalizerTest extends TestCase
     // Punctuation
     // =========================================================================
 
-    public function test_fix_punctuation_returns_string(): void
+    public function test_fix_punctuation_preserves_text(): void
     {
         $result = Arabic::fixPunctuation('مرحبا، كيف حالك؟');
-        $this->assertIsString($result);
         $this->assertStringContainsString('مرحبا', $result);
     }
 
-    public function test_normalize_conjunction_waw_returns_string(): void
+    public function test_normalize_conjunction_waw_returns_non_empty_text(): void
     {
         $result = Arabic::normalizeConjunctionWaw('محمد وعلي');
-        $this->assertIsString($result);
         $this->assertNotEmpty($result);
     }
 

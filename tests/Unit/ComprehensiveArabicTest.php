@@ -1334,7 +1334,6 @@ final class ComprehensiveArabicTest extends TestCase
 
         $result = Arabic::excerpt($text, 15);
 
-        $this->assertIsString($result);
         $this->assertNotSame('', $result);
 
         $resultWithoutSuffix = preg_replace('/\s*\.\.\.$/u', '', $result);
@@ -2092,11 +2091,11 @@ final class ComprehensiveArabicTest extends TestCase
         $this->assertSame('2026', Arabic::unicodeSlug('٢٠٢٦'));
     }
 
-    public function test_name_with_only_non_arabic_returns_empty_or_clean(): void
+    public function test_name_preserves_numeric_only_input(): void
     {
-        // Should not crash; behavior may be empty string
+        // Numeric characters are preserved by the name normalizer.
         $result = Arabic::name('123');
-        $this->assertIsString($result);
+        $this->assertSame('123', $result);
     }
 
     // =========================================================================

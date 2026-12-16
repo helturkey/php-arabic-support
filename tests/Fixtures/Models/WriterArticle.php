@@ -8,7 +8,6 @@ use ArabicSupport\Arabic;
 use ArabicSupport\Enums\SlugMode;
 use ArabicSupport\Laravel\Concerns\HasArabicSearchKeys;
 use ArabicSupport\Laravel\Concerns\HasArabicSlug;
-use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 
 /**
@@ -22,7 +21,6 @@ use Illuminate\Database\Eloquent\Model;
  * @property string|null $writer_search
  * @property string|null $slug
  *
- * @method static Builder query()
  * @method static self create(array<string, mixed> $attributes = [])
  */
 final class WriterArticle extends Model

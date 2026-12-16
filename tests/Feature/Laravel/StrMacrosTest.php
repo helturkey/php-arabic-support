@@ -84,7 +84,6 @@ final class StrMacrosTest extends TestCase
         $provider = $reflection->newInstanceWithoutConstructor();
 
         $method = $reflection->getMethod('registerMacros');
-        $method->setAccessible(true);
         $method->invoke($provider);
     }
 
@@ -97,7 +96,6 @@ final class StrMacrosTest extends TestCase
         }
 
         $property = $reflection->getProperty('macros');
-        $property->setAccessible(true);
         $property->setValue(null, []);
     }
 }
