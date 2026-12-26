@@ -13,10 +13,20 @@ use ArabicSupport\Compat\StringSupport;
 final class ArabicPunctuation
 {
     /**
-     * Add a single space after Arabic/common punctuation when followed by text.
+     * Normalize spacing inside quotation marks and add a single space after
+     * Arabic/common punctuation when followed by text.
+     *
+     * Only horizontal whitespace directly inside matching quotation marks is
+     * removed. Whitespace outside the quotation marks is preserved.
      */
     public function addSpaceAfterPunctuation(string $text): string
     {
+        $text = Regex::replace(
+            ['/"[ \t]*(.*?)[ \t]*"/u', '/«[ \t]*(.*?)[ \t]*»/u'],
+            ['"$1"', '«$1»'],
+            $text,
+        );
+        
         $text = Regex::replace('/([:;؟؛\?،])(?=\S)/u', '$1 ', $text);
         $text = Regex::replace('/(\.{2,}|…)(?=\S)/u', '$1 ', $text);
 
