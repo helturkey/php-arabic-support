@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.2] - 2026-12-26
+
+### Fixed
+
+- Normalize horizontal whitespace inside straight double quotes and guillemets in `ArabicPunctuation::addSpaceAfterPunctuation()`.
+- Preserve separator whitespace outside quotation marks.
+
 ## [0.2.0] - 2026-12-16
 
 ### Added
