@@ -26,7 +26,7 @@ final class ArabicPunctuation
             ['"$1"', '«$1»'],
             $text,
         );
-        
+
         $text = Regex::replace('/([:;؟؛\?،])(?=\S)/u', '$1 ', $text);
         $text = Regex::replace('/(\.{2,}|…)(?=\S)/u', '$1 ', $text);
 

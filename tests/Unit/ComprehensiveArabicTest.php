@@ -1207,6 +1207,18 @@ final class ComprehensiveArabicTest extends TestCase
         $this->assertStringContainsString('أحمد', $result);
     }
 
+    public function test_add_space_after_punctuation_removes_horizontal_space_inside_quotes(): void
+    {
+        $punctuation = new ArabicPunctuation;
+
+        $this->assertSame(
+            'بعنوان "الحزن رفيقي" وديوان "وداعا أيها الماضي"',
+            $punctuation->addSpaceAfterPunctuation('بعنوان " الحزن رفيقي "   وديوان " وداعا أيها الماضي "'),
+        );
+
+        $this->assertSame('«كتاب»', $punctuation->addSpaceAfterPunctuation('« كتاب »'));
+    }
+
     // =========================================================================
     // ArabicPunctuation — fixPunctuation()
     // =========================================================================
